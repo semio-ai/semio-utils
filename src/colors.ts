@@ -113,14 +113,16 @@ export const hslToRgba = (hsl: string, alpha: number): string => {
 // CSS Color 4 gamut mapping: chroma reduction in OKLCH, which keeps hue and lightness.
 const toSrgb = toGamut("rgb", "oklch");
 
-// `hsl(h, s, l)` with unitless saturation and lightness, which CSS rejects but
-// `alpha()` has always accepted, so callers passing it keep working.
-const UNITLESS_HSL = /^(hsla?\(\s*[\d.]+(?:deg)?\s*,\s*)([\d.]+)(\s*,\s*)([\d.]+)(\s*[,)])/i;
+// `hsl(h, s, l)` with saturation or lightness missing its `%`, which CSS rejects
+// but `alpha()` has always accepted, so callers passing it keep working. Each
+// takes an optional `%`, so a partly unitless colour such as `hsl(204, 70, 53%)`
+// is read too.
+const UNITLESS_HSL = /^(hsla?\(\s*[\d.]+(?:deg)?\s*,\s*)([\d.]+)%?(\s*,\s*)([\d.]+)%?(\s*[,)])/i;
 
 /**
  * Parses any CSS colour (hex, named, `rgb()`/`hsl()` in comma or space syntax, `oklch()`,
  * `lab()`, …) into sRGB, mapping an out-of-gamut colour into it by chroma reduction.
- * Also reads `hsl(h, s, l)` with unitless saturation and lightness as percentages.
+ * Also reads `hsl(h, s, l)` with unitless saturation or lightness as percentages.
  *
  * @throws {Error} If the string is not a CSS colour, such as `var(--x)` or `currentColor`
  */

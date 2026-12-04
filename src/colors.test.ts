@@ -60,6 +60,11 @@ describe("alpha", () => {
   it("reads hsl() with unitless saturation and lightness as percentages", () => {
     expect(alpha("hsl(204, 70, 53)", 0.5)).toBe("rgba(51, 152, 219, 0.5)");
     expect(alpha("hsla(0,100,50,0.2)", 0.5)).toBe("rgba(255, 0, 0, 0.5)");
+    // Only the saturation unitless.
+    expect(alpha("hsl(204, 70, 53%)", 0.5)).toBe("rgba(51, 152, 219, 0.5)");
+    expect(alpha("hsla(0,100,50%,0.2)", 0.5)).toBe("rgba(255, 0, 0, 0.5)");
+    // Only the lightness unitless.
+    expect(alpha("hsl(204, 70%, 53)", 0.5)).toBe("rgba(51, 152, 219, 0.5)");
   });
 
   it("maps an out-of-gamut colour by reducing chroma, not by clipping channels", () => {
