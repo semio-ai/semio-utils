@@ -57,6 +57,16 @@ describe("alpha", () => {
     expect(alpha("oklch(62.8% 0.258 29.23)", 0.7)).toBe("rgba(255, 0, 0, 0.7)");
   });
 
+  it("reads hsl() with unitless saturation and lightness as percentages", () => {
+    expect(alpha("hsl(204, 70, 53)", 0.5)).toBe("rgba(51, 152, 219, 0.5)");
+    expect(alpha("hsla(0,100,50,0.2)", 0.5)).toBe("rgba(255, 0, 0, 0.5)");
+  });
+
+  it("maps an out-of-gamut colour by reducing chroma, not by clipping channels", () => {
+    // Clipping each channel gives rgba(0, 214, 0); the CSS gamut mapping keeps the hue.
+    expect(alpha("oklch(0.7 0.4 150)", 1)).toBe("rgba(0, 194, 72, 1)");
+  });
+
   it("refuses a string that is not a colour", () => {
     expect(() => alpha("var(--accent)", 0.5)).toThrow("Unsupported color format");
   });
@@ -67,6 +77,8 @@ describe("altColor", () => {
     expect(altColor("#0000ff", 0.2)).toBe("#3333FF");
     expect(altColor("#ff0000", -0.5)).toBe("#800000");
     expect(altColor("#ffffff", 0.5)).toBe("#FFFFFF");
+    expect(altColor("#3498db", 5)).toBe("#FFFFFF");
+    expect(altColor("#3498db", -5)).toBe("#000000");
   });
 
   it.each([

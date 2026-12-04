@@ -113,14 +113,19 @@ export const hslToRgba = (hsl: string, alpha: number): string => {
 // CSS Color 4 gamut mapping: chroma reduction in OKLCH, which keeps hue and lightness.
 const toSrgb = toGamut("rgb", "oklch");
 
+// `hsl(h, s, l)` with unitless saturation and lightness, which CSS rejects but
+// `alpha()` has always accepted, so callers passing it keep working.
+const UNITLESS_HSL = /^(hsla?\(\s*[\d.]+(?:deg)?\s*,\s*)([\d.]+)(\s*,\s*)([\d.]+)(\s*[,)])/i;
+
 /**
  * Parses any CSS colour (hex, named, `rgb()`/`hsl()` in comma or space syntax, `oklch()`,
  * `lab()`, …) into sRGB, mapping an out-of-gamut colour into it by chroma reduction.
+ * Also reads `hsl(h, s, l)` with unitless saturation and lightness as percentages.
  *
  * @throws {Error} If the string is not a CSS colour, such as `var(--x)` or `currentColor`
  */
 function parseToSrgb(color: string): Rgb {
-  const parsed = parse(color);
+  const parsed = parse(color) ?? parse(color.trim().replace(UNITLESS_HSL, "$1$2%$3$4%$5"));
   if (!parsed) throw new Error(`Unsupported color format: ${color}`);
   return toSrgb(parsed);
 }
@@ -145,7 +150,8 @@ function parseToSrgb(color: string): Rgb {
  */
 export const alpha = (color: string, opacity: number): string => {
   const { r, g, b } = parseToSrgb(color);
-  const channel = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255).toFixed(0);
+  // The gamut mapping leaves every channel in [0, 1].
+  const channel = (value: number) => Math.round(value * 255).toFixed(0);
   return `rgba(${channel(r)}, ${channel(g)}, ${channel(b)}, ${opacity.toString()})`;
 };
 
@@ -167,8 +173,9 @@ export const alpha = (color: string, opacity: number): string => {
  */
 export function altColor(color: string, factor: number): string {
   const { h, s, l } = toHsl(parseToSrgb(color));
-  const lightness = Math.min(1, Math.max(0, l * (1 + factor)));
-  return formatHex({ mode: "hsl", h, s, l: lightness }).toUpperCase();
+  // Lightness past 1 or below 0 converts to channels all at or past white or black, and
+  // formatHex clamps them, so the scaled lightness needs no clamp of its own.
+  return formatHex({ mode: "hsl", h, s, l: l * (1 + factor) }).toUpperCase();
 }
 
 export function hexToRgbArray(color: string): [number, number, number] {
