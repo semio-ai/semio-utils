@@ -1,4 +1,5 @@
 import Color from "color";
+import { formatHex, hsl as toHsl, parse, toGamut, type Rgb } from "culori";
 
 // Three comma-separated components of at most three digits each, not part of a
 // longer run of digits. Bounding the digits keeps a long digit string linear;
@@ -109,58 +110,65 @@ export const hslToRgba = (hsl: string, alpha: number): string => {
   return `rgba(${Math.round(r * 255).toFixed(0)}, ${Math.round(g * 255).toFixed(0)}, ${Math.round(b * 255).toFixed(0)}, ${alpha.toString()})`;
 };
 
+// CSS Color 4 gamut mapping: chroma reduction in OKLCH, which keeps hue and lightness.
+const toSrgb = toGamut("rgb", "oklch");
+
 /**
- * Adds transparency to a color string of any supported format (hex, rgb, hsl).
+ * Parses any CSS colour (hex, named, `rgb()`/`hsl()` in comma or space syntax, `oklch()`,
+ * `lab()`, …) into sRGB, mapping an out-of-gamut colour into it by chroma reduction.
  *
- * @param color - The color string in hex, RGB, or HSL format
+ * @throws {Error} If the string is not a CSS colour, such as `var(--x)` or `currentColor`
+ */
+function parseToSrgb(color: string): Rgb {
+  const parsed = parse(color);
+  if (!parsed) throw new Error(`Unsupported color format: ${color}`);
+  return toSrgb(parsed);
+}
+
+/**
+ * Gives a CSS colour the opacity `opacity`, replacing any alpha it carried.
+ *
+ * Accepts any CSS colour string (see {@link parseToSrgb}); the result is always an sRGB
+ * `rgba()` string, because consumers outside CSS (three.js materials) cannot read the
+ * wider-gamut syntaxes.
+ *
+ * @param color - Any CSS colour string
  * @param opacity - The desired opacity value between 0 and 1
  * @returns An RGBA color string
- * @throws {Error} If the color format is not supported
+ * @throws {Error} If `color` is not a CSS colour
  *
  * @example
  * ```typescript
  * const transparentRed = alpha('#ff0000', 0.5); // "rgba(255, 0, 0, 0.5)"
- * const transparentBlue = alpha('rgb(0, 0, 255)', 0.7); // "rgba(0, 0, 255, 0.7)"
+ * const translucentRed = alpha('oklch(62.8% 0.258 29.23)', 0.7); // "rgba(255, 0, 0, 0.7)"
  * ```
  */
 export const alpha = (color: string, opacity: number): string => {
-  if (color.startsWith("#")) {
-    return hexToRgba(color, opacity);
-  } else if (color.startsWith("rgb")) {
-    return rgbToRgba(color, opacity);
-  } else if (color.startsWith("hsl")) {
-    return hslToRgba(color, opacity);
-  } else {
-    throw new Error("Unsupported color format.");
-  }
+  const { r, g, b } = parseToSrgb(color);
+  const channel = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255).toFixed(0);
+  return `rgba(${channel(r)}, ${channel(g)}, ${channel(b)}, ${opacity.toString()})`;
 };
 
-// Usage examples:
-// console.log(alpha("#3498db", 0.5)); // "rgba(52, 152, 219, 0.5)"
-// console.log(alpha("rgb(52, 152, 219)", 0.5)); // "rgba(52, 152, 219, 0.5)"
-// console.log(alpha("hsl(204, 70%, 53%)", 0.5)); // "rgba(52, 152, 219, 0.5)"
-
 /**
- * Lightens or darkens a color by a given factor.
+ * Lightens or darkens a CSS colour by scaling its HSL lightness by `1 + factor`.
  *
- * @param color - The color string to modify
+ * Accepts any CSS colour string (see {@link parseToSrgb}).
+ *
+ * @param color - Any CSS colour string
  * @param factor - Positive values lighten the color, negative values darken it
- * @returns A hex color string
+ * @returns An uppercase sRGB hex string (`#RRGGBB`)
+ * @throws {Error} If `color` is not a CSS colour
  *
  * @example
  * ```typescript
- * const lighterBlue = altColor('#0000ff', 0.2); // Lightens blue by 20%
+ * const lighterBlue = altColor('#0000ff', 0.2); // "#3333FF"
  * const darkerRed = altColor('#ff0000', -0.3); // Darkens red by 30%
  * ```
  */
 export function altColor(color: string, factor: number): string {
-  if (factor > 0) {
-    return Color(color).lighten(factor).hex() as string;
-  } else {
-    return Color(color)
-      .darken(-1 * factor)
-      .hex() as string;
-  }
+  const { h, s, l } = toHsl(parseToSrgb(color));
+  const lightness = Math.min(1, Math.max(0, l * (1 + factor)));
+  return formatHex({ mode: "hsl", h, s, l: lightness }).toUpperCase();
 }
 
 export function hexToRgbArray(color: string): [number, number, number] {
