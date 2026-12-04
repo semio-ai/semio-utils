@@ -43,6 +43,7 @@
     "@changesets/cli": "^2.30.0",
     "@eslint/js": "^9.39.4",
     "@types/color": "^3.0.6",
+    "@types/culori": "^4.0.1",
     "@types/deep-equal": "^1.0.4",
     "@types/react": "^19.1.0",
     "@types/three": "^0.170.0",
@@ -65,6 +66,7 @@
   },
   "dependencies": {
     "color": "^4.2.3",
+    "culori": "^4.0.2",
     "deep-equal": "^2.2.3",
     "react": "^19.1.0",
     "zustand": "^5.0.2"
