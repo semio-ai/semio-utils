@@ -65,6 +65,7 @@ describe("alpha", () => {
   it("maps an out-of-gamut colour by reducing chroma, not by clipping channels", () => {
     // Clipping each channel gives rgba(0, 214, 0); the CSS gamut mapping keeps the hue.
     expect(alpha("oklch(0.7 0.4 150)", 1)).toBe("rgba(0, 194, 72, 1)");
+    expect(altColor("oklch(0.7 0.4 150)", 0)).toBe("#00C248");
   });
 
   it("refuses a string that is not a colour", () => {
